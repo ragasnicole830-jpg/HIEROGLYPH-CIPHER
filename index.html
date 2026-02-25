@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hieroglyph Cipher</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#1a1206;--bg2:#221a08;--sand:#c8a96e;--gold:#e8c060;--gold2:#f0d080;
+      --copper:#b87333;--dark:#0e0b04;--surface:#2a1e08;--surface2:#332510;
+      --glow:rgba(232,192,96,0.45);--text:#f5e8c8;--muted:#8a7450;
+      --serif:'Crimson Text',serif;--title:'Cinzel',serif;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--text);font-family:var(--serif);min-height:100vh;overflow-x:hidden;font-size:17px;}
+    body::before{content:'';position:fixed;inset:0;background-image:repeating-linear-gradient(0deg,transparent,transparent 38px,rgba(232,192,96,0.03) 38px,rgba(232,192,96,0.03) 40px),repeating-linear-gradient(90deg,transparent,transparent 38px,rgba(232,192,96,0.03) 38px,rgba(232,192,96,0.03) 40px);pointer-events:none;z-index:0;}
+    .container{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:48px 20px 80px;}
+    header{text-align:center;margin-bottom:52px;animation:riseUp 0.8s ease both;}
+    .cartouche{display:inline-block;border:2px solid var(--gold);border-radius:40px;padding:5px 28px;font-family:var(--title);font-size:10px;letter-spacing:0.4em;text-transform:uppercase;color:var(--gold);margin-bottom:20px;box-shadow:0 0 16px rgba(232,192,96,0.2),inset 0 0 16px rgba(232,192,96,0.05);}
+    h1{font-family:var(--title);font-size:clamp(32px,6vw,64px);font-weight:900;line-height:1;color:var(--gold2);text-shadow:0 0 30px var(--glow),0 2px 0 rgba(0,0,0,0.8);letter-spacing:0.08em;margin-bottom:6px;}
+    h1 span{color:var(--copper);}
+    .subtitle{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:15px;}
+    .divider{display:flex;align-items:center;gap:12px;margin:28px 0 20px;color:var(--gold);font-size:18px;}
+    .divider::before,.divider::after{content:'';flex:1;height:1px;background:linear-gradient(to right,transparent,var(--gold),transparent);}
+    .card{background:var(--surface);border:1px solid rgba(232,192,96,0.2);border-radius:4px;padding:28px;margin-bottom:20px;position:relative;animation:riseUp 0.5s ease both;}
+    .card:nth-child(2){animation-delay:0.1s;}.card:nth-child(3){animation-delay:0.18s;}.card:nth-child(4){animation-delay:0.26s;}.card:nth-child(5){animation-delay:0.34s;}
+    .card-label{font-family:var(--title);font-size:10px;letter-spacing:0.35em;text-transform:uppercase;color:var(--gold);margin-bottom:20px;display:flex;align-items:center;gap:10px;}
+    .card-label::after{content:'';flex:1;height:1px;background:linear-gradient(to right,rgba(232,192,96,0.4),transparent);}
+    .alpha-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;}
+    .alpha-cell{background:var(--surface2);border:1px solid rgba(232,192,96,0.15);border-radius:3px;padding:8px 4px 6px;text-align:center;transition:all 0.18s;cursor:default;}
+    .alpha-cell:hover{border-color:var(--gold);background:rgba(232,192,96,0.08);transform:translateY(-2px);box-shadow:0 4px 14px var(--glow);}
+    .alpha-cell .sym-wrap{display:flex;align-items:center;justify-content:center;height:44px;}
+    .alpha-cell .sym-wrap svg{width:36px;height:36px;filter:drop-shadow(0 0 4px rgba(232,192,96,0.4));}
+    .alpha-cell .letter{font-family:var(--title);font-size:9px;color:var(--muted);display:block;margin-top:4px;letter-spacing:0.1em;}
+    .alpha-cell.highlight{border-color:var(--gold);background:rgba(232,192,96,0.12);box-shadow:0 0 14px var(--glow);}
+    .shift-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+    .shift-label{font-family:var(--serif);font-style:italic;color:var(--muted);font-size:15px;}
+    .shift-stepper{display:flex;align-items:center;border:1px solid rgba(232,192,96,0.35);border-radius:4px;overflow:hidden;}
+    .step-btn{background:var(--surface2);border:none;color:var(--gold);width:44px;height:44px;font-size:22px;cursor:pointer;font-family:var(--title);transition:background 0.15s;}
+    .step-btn:hover{background:rgba(232,192,96,0.12);}
+    .shift-value{width:60px;height:44px;background:var(--surface2);border:none;border-left:1px solid rgba(232,192,96,0.2);border-right:1px solid rgba(232,192,96,0.2);color:var(--gold2);font-family:var(--title);font-size:22px;font-weight:700;text-align:center;outline:none;}
+    .shift-value::-webkit-outer-spin-button,.shift-value::-webkit-inner-spin-button{-webkit-appearance:none;}
+    .shift-dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:14px;}
+    .shift-dot{width:9px;height:9px;border-radius:50%;background:rgba(232,192,96,0.12);transition:all 0.2s;}
+    .shift-dot.active{background:var(--gold);box-shadow:0 0 6px var(--glow);}
+    textarea{width:100%;min-height:90px;background:var(--surface2);border:1px solid rgba(232,192,96,0.2);border-radius:3px;color:var(--text);font-family:var(--serif);font-size:18px;padding:14px;resize:vertical;outline:none;transition:border-color 0.2s;line-height:1.6;}
+    textarea:focus{border-color:var(--gold);}
+    textarea::placeholder{color:var(--muted);font-style:italic;}
+    .char-count{text-align:right;font-size:12px;color:var(--muted);margin-top:6px;font-style:italic;}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px;}
+    .btn{flex:1;min-width:130px;padding:13px 20px;border:none;border-radius:3px;font-family:var(--title);font-size:12px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;transition:all 0.2s;}
+    .btn-encrypt{background:linear-gradient(135deg,#c8860a,#e8c060,#b87333);color:#1a1206;box-shadow:0 4px 18px rgba(232,192,96,0.3);}
+    .btn-encrypt:hover{transform:translateY(-1px);box-shadow:0 6px 26px rgba(232,192,96,0.45);}
+    .btn-decrypt{background:linear-gradient(135deg,#4a3010,#8a6030,#4a3010);color:var(--gold2);border:1px solid rgba(232,192,96,0.3);}
+    .btn-decrypt:hover{transform:translateY(-1px);border-color:var(--gold);}
+    .btn-clear{background:transparent;color:var(--muted);border:1px solid rgba(232,192,96,0.15);flex:0 0 auto;min-width:90px;}
+    .btn-clear:hover{color:var(--text);border-color:rgba(232,192,96,0.35);}
+    .result-card{background:linear-gradient(160deg,rgba(232,192,96,0.06),rgba(184,115,51,0.06));border:1px solid rgba(232,192,96,0.3);}
+    .result-row{display:flex;flex-wrap:wrap;gap:6px;min-height:72px;padding:6px 0;align-items:flex-start;}
+    .result-token{display:flex;flex-direction:column;align-items:center;animation:popIn 0.25s ease both;}
+    .result-token svg{width:44px;height:44px;filter:drop-shadow(0 0 6px rgba(232,192,96,0.5));}
+    .result-token.space-tok{padding:0 4px;padding-top:14px;color:var(--muted);font-size:12px;}
+    .result-token .tok-plain{font-family:var(--title);font-size:28px;color:var(--gold2);text-shadow:0 0 10px rgba(232,192,96,0.4);letter-spacing:0.05em;}
+    .result-placeholder{color:var(--muted);font-style:italic;font-size:15px;padding:18px 0;}
+    .result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;}
+    .btn-sm{padding:7px 16px;font-size:11px;font-family:var(--title);border-radius:3px;border:1px solid rgba(232,192,96,0.3);background:transparent;color:var(--gold);cursor:pointer;letter-spacing:0.12em;text-transform:uppercase;transition:all 0.15s;}
+    .btn-sm:hover{background:rgba(232,192,96,0.1);border-color:var(--gold);}
+    .btn-sm.success{border-color:#7ec880;color:#7ec880;}
+    .mode-badge{display:inline-flex;align-items:center;gap:6px;font-family:var(--title);font-size:10px;letter-spacing:0.15em;padding:4px 12px;border-radius:20px;margin-left:auto;}
+    .mode-badge.encrypt{background:rgba(232,192,96,0.12);color:var(--gold);}
+    .mode-badge.decrypt{background:rgba(184,115,51,0.15);color:var(--copper);}
+    .mode-badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1.5s infinite;}
+    @keyframes riseUp{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);}}
+    @keyframes popIn{from{opacity:0;transform:scale(0.5) translateY(8px);}to{opacity:1;transform:scale(1) translateY(0);}}
+    @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+    @media(max-width:560px){.btn{min-width:100%;}}
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="cartouche">— Ancient Cipher —</div>
+    <h1>HIERO<span>GLYPH</span><br>CIPHER</h1>
+    <p class="subtitle">Each letter is sealed within an Egyptian symbol</p>
+  </header>
+
+  <div class="card">
+    <div class="card-label">The Sacred Alphabet — current mapping</div>
+    <div class="alpha-map" id="alphaMap"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">The Shift</div>
+    <div class="shift-row">
+      <span class="shift-label">Positions to shift:</span>
+      <div class="shift-stepper">
+        <button class="step-btn" onclick="changeShift(-1)">−</button>
+        <input type="number" id="shift" class="shift-value" min="1" max="25" value="3" oninput="onShiftChange()">
+        <button class="step-btn" onclick="changeShift(1)">+</button>
+      </div>
+      <span style="color:var(--muted);font-style:italic;font-size:14px;">1 – 25</span>
+    </div>
+    <div class="shift-dots" id="shiftDots"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Your Message</div>
+    <textarea id="inputText" placeholder="Inscribe your letters to encrypt..." oninput="updateCount()"></textarea>
+    <div class="char-count"><span id="charCount">0</span> characters</div>
+    <div class="actions">
+      <button class="btn btn-encrypt" onclick="run('encrypt')">Encrypt → Hieroglyphs</button>
+      <button class="btn btn-decrypt" onclick="run('decrypt')">Decrypt → Letters</button>
+      <button class="btn btn-clear" onclick="clearAll()">✕ Clear</button>
+    </div>
+  </div>
+
+  <div class="card result-card">
+    <div class="card-label" style="display:flex;align-items:center;">
+      <span>The Inscription</span>
+      <span id="modeBadge" class="mode-badge" style="display:none"></span>
+    </div>
+    <div id="resultRow" class="result-row">
+      <span class="result-placeholder">Your inscription shall appear here...</span>
+    </div>
+    <div class="result-actions">
+      <button class="btn-sm" id="copyBtn" onclick="copyResult()">⎘ Copy Letters</button>
+      <button class="btn-sm" onclick="swapToInput()">↩ Use as Input</button>
+    </div>
+  </div>
+
+  <div class="divider">— ✦ —</div>
+</div>
+
+<script>
+// ── 26 unique SVG symbols inspired by Egyptian pictography, one per letter A–Z ──
+function mkSvg(inner) {
+  return `<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+}
+const G = '#e8c060'; // gold stroke color
+
+const SYMBOLS = [
+  // A – Eye of Ra
+  mkSvg(`<ellipse cx="20" cy="20" rx="13" ry="8" stroke="${G}" stroke-width="1.8"/>
+         <circle cx="20" cy="20" r="4" fill="${G}"/>
+         <line x1="20" y1="28" x2="16" y2="36" stroke="${G}" stroke-width="1.6"/>
+         <line x1="20" y1="28" x2="24" y2="36" stroke="${G}" stroke-width="1.6"/>`),
+
+  // B – Leg
+  mkSvg(`<path d="M13 7 L13 27 Q13 34 21 34 Q29 34 29 27 L29 22" stroke="${G}" stroke-width="1.8" stroke-linecap="round"/>
+         <line x1="13" y1="7" x2="22" y2="7" stroke="${G}" stroke-width="1.8"/>`),
+
+  // C – Basket with handle
+  mkSvg(`<path d="M10 22 Q10 34 20 34 Q30 34 30 22 Z" stroke="${G}" stroke-width="1.8"/>
+         <path d="M15 22 Q15 12 20 10 Q25 12 25 22" stroke="${G}" stroke-width="1.8" fill="none"/>
+         <line x1="10" y1="22" x2="30" y2="22" stroke="${G}" stroke-width="1.8"/>`),
+
+  // D – Open hand (fingers up)
+  mkSvg(`<line x1="11" y1="30" x2="11" y2="17" stroke="${G}" stroke-width="1.7" stroke-linecap="round"/>
+         <line x1="16" y1="30" x2="16" y2="13" stroke="${G}" stroke-width="1.7" stroke-linecap="round"/>
+         <line x1="21" y1="30" x2="21" y2="12" stroke="${G}" stroke-width="1.7" stroke-linecap="round"/>
+         <line x1="26" y1="30" x2="26" y2="13" stroke="${G}" stroke-width="1.7" stroke-linecap="round"/>
+         <path d="M8 30 Q19 36 32 30" stroke="${G}" stroke-width="1.9" stroke-linecap="round"/>`),
+
+  // E – Feather / reed (tall leaf shape)
+  mkSvg(`<line x1="20" y1="5" x2="20" y2="37" stroke="${G}" stroke-width="1.8"/>
+         <path d="M20 9 Q31 15 29 24 Q27 30 20 30" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <path d="M20 9 Q9 15 11 24 Q13 30 20 30" stroke="${G}" stroke-width="1.6" fill="none"/>`),
+
+  // F – Snake (sideways S-curve with arrowhead)
+  mkSvg(`<path d="M7 20 Q7 10 16 10 Q25 10 25 18 Q25 26 34 26" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+         <polygon points="31,22 36,26 31,30" fill="${G}"/>`),
+
+  // G – Arm raised
+  mkSvg(`<path d="M8 32 L20 18 L32 18" stroke="${G}" stroke-width="1.9" stroke-linecap="round"/>
+         <path d="M28 13 L32 18 L28 23" stroke="${G}" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+         <circle cx="9" cy="34" r="3" stroke="${G}" stroke-width="1.6"/>`),
+
+  // H – Tent / shelter
+  mkSvg(`<path d="M5 32 L20 7 L35 32" stroke="${G}" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+         <line x1="5" y1="32" x2="35" y2="32" stroke="${G}" stroke-width="1.9"/>
+         <line x1="16" y1="32" x2="16" y2="23" stroke="${G}" stroke-width="1.5"/>
+         <line x1="24" y1="32" x2="24" y2="23" stroke="${G}" stroke-width="1.5"/>`),
+
+  // I – Single reed with base
+  mkSvg(`<line x1="20" y1="5" x2="20" y2="35" stroke="${G}" stroke-width="2"/>
+         <path d="M20 7 Q27 12 25 18" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <line x1="13" y1="35" x2="27" y2="35" stroke="${G}" stroke-width="1.9"/>`),
+
+  // J – Cobra rearing
+  mkSvg(`<path d="M20 36 L20 24 Q20 14 27 11 Q33 9 31 18 Q29 23 22 23" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+         <ellipse cx="20" cy="37.5" rx="4" ry="2" stroke="${G}" stroke-width="1.4"/>`),
+
+  // K – Pot / cup
+  mkSvg(`<path d="M10 14 Q10 30 20 32 Q30 30 30 14" stroke="${G}" stroke-width="1.8" fill="none"/>
+         <line x1="8" y1="14" x2="32" y2="14" stroke="${G}" stroke-width="1.9"/>
+         <line x1="15" y1="32" x2="25" y2="37" stroke="${G}" stroke-width="1.5"/>
+         <line x1="8" y1="37" x2="32" y2="37" stroke="${G}" stroke-width="1.8"/>`),
+
+  // L – Lion head profile
+  mkSvg(`<circle cx="23" cy="18" r="9" stroke="${G}" stroke-width="1.8" fill="none"/>
+         <path d="M15 22 Q9 27 11 33" stroke="${G}" stroke-width="1.7" stroke-linecap="round"/>
+         <circle cx="25" cy="15" r="1.8" fill="${G}"/>
+         <path d="M23 21 L21 25 L25 25 Z" stroke="${G}" stroke-width="1.2" fill="none"/>
+         <path d="M14 14 Q11 8 16 8 Q20 8 18 14" stroke="${G}" stroke-width="1.4" fill="none"/>`),
+
+  // M – Owl face
+  mkSvg(`<circle cx="20" cy="21" r="13" stroke="${G}" stroke-width="1.8" fill="none"/>
+         <circle cx="15" cy="19" r="4" stroke="${G}" stroke-width="1.5" fill="none"/>
+         <circle cx="25" cy="19" r="4" stroke="${G}" stroke-width="1.5" fill="none"/>
+         <circle cx="15" cy="19" r="1.6" fill="${G}"/>
+         <circle cx="25" cy="19" r="1.6" fill="${G}"/>
+         <path d="M17 26 Q20 30 23 26" stroke="${G}" stroke-width="1.4" fill="none"/>
+         <path d="M18 8 L20 12 L22 8" stroke="${G}" stroke-width="1.4" fill="none"/>`),
+
+  // N – Water waves
+  mkSvg(`<path d="M5 16 Q10 11 15 16 Q20 21 25 16 Q30 11 35 16" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+         <path d="M5 25 Q10 20 15 25 Q20 30 25 25 Q30 20 35 25" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>`),
+
+  // O – Bird (quail) body + head
+  mkSvg(`<circle cx="20" cy="23" r="11" stroke="${G}" stroke-width="1.8" fill="none"/>
+         <circle cx="20" cy="11" r="5" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <line x1="14" y1="32" x2="10" y2="38" stroke="${G}" stroke-width="1.5"/>
+         <line x1="26" y1="32" x2="30" y2="38" stroke="${G}" stroke-width="1.5"/>
+         <path d="M22 9 Q29 5 31 9" stroke="${G}" stroke-width="1.4" fill="none"/>
+         <path d="M23 9 Q29 5 31 9" stroke="${G}" stroke-width="1.4" fill="none"/>`),
+
+  // P – Lips / mouth
+  mkSvg(`<path d="M7 20 Q14 11 20 11 Q26 11 33 20" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+         <path d="M7 20 Q14 29 20 29 Q26 29 33 20" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+         <path d="M11 20 Q20 25 29 20" stroke="${G}" stroke-width="1.3" fill="none"/>`),
+
+  // Q – Hill with sun above
+  mkSvg(`<path d="M4 32 Q4 14 14 10 Q20 7 20 19 L20 32" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+         <line x1="4" y1="32" x2="36" y2="32" stroke="${G}" stroke-width="1.9"/>
+         <circle cx="30" cy="16" r="6" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <line x1="30" y1="7" x2="30" y2="9" stroke="${G}" stroke-width="1.5"/>
+         <line x1="36" y1="10" x2="34.5" y2="11.5" stroke="${G}" stroke-width="1.5"/>
+         <line x1="38" y1="16" x2="36" y2="16" stroke="${G}" stroke-width="1.5"/>`),
+
+  // R – Sun disk with full rays
+  mkSvg(`<circle cx="20" cy="20" r="8" stroke="${G}" stroke-width="1.9" fill="none"/>
+         <line x1="20" y1="5" x2="20" y2="10" stroke="${G}" stroke-width="1.6"/>
+         <line x1="20" y1="30" x2="20" y2="35" stroke="${G}" stroke-width="1.6"/>
+         <line x1="5" y1="20" x2="10" y2="20" stroke="${G}" stroke-width="1.6"/>
+         <line x1="30" y1="20" x2="35" y2="20" stroke="${G}" stroke-width="1.6"/>
+         <line x1="9" y1="9" x2="13" y2="13" stroke="${G}" stroke-width="1.4"/>
+         <line x1="31" y1="9" x2="27" y2="13" stroke="${G}" stroke-width="1.4"/>
+         <line x1="9" y1="31" x2="13" y2="27" stroke="${G}" stroke-width="1.4"/>
+         <line x1="31" y1="31" x2="27" y2="27" stroke="${G}" stroke-width="1.4"/>`),
+
+  // S – Folded cloth on stand
+  mkSvg(`<rect x="8" y="13" width="24" height="12" rx="2" stroke="${G}" stroke-width="1.9" fill="none"/>
+         <path d="M8 19 Q20 15 32 19" stroke="${G}" stroke-width="1.4" fill="none"/>
+         <line x1="8" y1="25" x2="8" y2="32" stroke="${G}" stroke-width="1.6"/>
+         <line x1="32" y1="25" x2="32" y2="32" stroke="${G}" stroke-width="1.6"/>
+         <line x1="5" y1="32" x2="35" y2="32" stroke="${G}" stroke-width="1.9"/>`),
+
+  // T – Bread loaf (dome on base)
+  mkSvg(`<path d="M8 26 Q8 12 20 10 Q32 12 32 26" stroke="${G}" stroke-width="1.9" fill="none"/>
+         <line x1="6" y1="26" x2="34" y2="26" stroke="${G}" stroke-width="1.9"/>
+         <path d="M20 10 Q27 13 27 20" stroke="${G}" stroke-width="1.3" fill="none"/>`),
+
+  // U – Bird wings spread
+  mkSvg(`<line x1="20" y1="32" x2="20" y2="20" stroke="${G}" stroke-width="1.9" stroke-linecap="round"/>
+         <path d="M20 20 Q12 13 7 17" stroke="${G}" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+         <path d="M20 20 Q28 13 33 17" stroke="${G}" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+         <circle cx="20" cy="14" r="5" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <line x1="15" y1="32" x2="25" y2="32" stroke="${G}" stroke-width="1.9"/>`),
+
+  // V – Coiled viper
+  mkSvg(`<path d="M20 7 Q33 7 33 18 Q33 27 24 27 Q15 27 15 20 Q15 14 22 14 Q27 14 27 18" stroke="${G}" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+         <circle cx="20" cy="7" r="2.2" fill="${G}"/>`),
+
+  // W – Ibis (long-beak bird)
+  mkSvg(`<circle cx="29" cy="10" r="5" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <path d="M25 14 L16 27" stroke="${G}" stroke-width="1.9" stroke-linecap="round"/>
+         <line x1="16" y1="27" x2="10" y2="34" stroke="${G}" stroke-width="1.6" stroke-linecap="round"/>
+         <line x1="16" y1="27" x2="22" y2="34" stroke="${G}" stroke-width="1.6" stroke-linecap="round"/>
+         <path d="M29 6 Q37 4 39 9" stroke="${G}" stroke-width="1.7" stroke-linecap="round" fill="none"/>`),
+
+  // X – Scarab beetle
+  mkSvg(`<ellipse cx="20" cy="23" rx="10" ry="11" stroke="${G}" stroke-width="1.8" fill="none"/>
+         <ellipse cx="20" cy="13" rx="7" ry="5" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <line x1="20" y1="9" x2="15" y2="5" stroke="${G}" stroke-width="1.4"/>
+         <line x1="20" y1="9" x2="25" y2="5" stroke="${G}" stroke-width="1.4"/>
+         <line x1="10" y1="20" x2="4" y2="18" stroke="${G}" stroke-width="1.4"/>
+         <line x1="10" y1="27" x2="4" y2="29" stroke="${G}" stroke-width="1.4"/>
+         <line x1="30" y1="20" x2="36" y2="18" stroke="${G}" stroke-width="1.4"/>
+         <line x1="30" y1="27" x2="36" y2="29" stroke="${G}" stroke-width="1.4"/>
+         <line x1="15" y1="18" x2="25" y2="18" stroke="${G}" stroke-width="1.3"/>`),
+
+  // Y – Double reed
+  mkSvg(`<line x1="14" y1="5" x2="14" y2="35" stroke="${G}" stroke-width="1.9"/>
+         <line x1="26" y1="5" x2="26" y2="35" stroke="${G}" stroke-width="1.9"/>
+         <path d="M14 7 Q21 13 19 19" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <path d="M26 7 Q33 13 31 19" stroke="${G}" stroke-width="1.6" fill="none"/>
+         <line x1="10" y1="35" x2="30" y2="35" stroke="${G}" stroke-width="1.7"/>`),
+
+  // Z – Door bolt
+  mkSvg(`<rect x="7" y="15" width="20" height="10" rx="2" stroke="${G}" stroke-width="1.9" fill="none"/>
+         <circle cx="33" cy="20" r="5" stroke="${G}" stroke-width="1.7" fill="none"/>
+         <line x1="27" y1="20" x2="33" y2="20" stroke="${G}" stroke-width="1.7"/>
+         <line x1="7" y1="20" x2="3" y2="20" stroke="${G}" stroke-width="1.7"/>
+         <line x1="7" y1="25" x2="7" y2="32" stroke="${G}" stroke-width="1.6"/>
+         <line x1="27" y1="25" x2="27" y2="32" stroke="${G}" stroke-width="1.6"/>
+         <line x1="4" y1="32" x2="30" y2="32" stroke="${G}" stroke-width="1.9"/>`)
+];
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+let lastOutput = '';
+
+function getShift() {
+  return Math.max(1, Math.min(25, parseInt(document.getElementById('shift').value) || 3));
+}
+
+function buildAlphaMap() {
+  const shift = getShift();
+  const container = document.getElementById('alphaMap');
+  container.innerHTML = '';
+  for (let i = 0; i < 26; i++) {
+    const letter = LETTERS[i];
+    const shiftedIdx = (i + shift) % 26;
+    const cell = document.createElement('div');
+    cell.className = 'alpha-cell';
+    cell.id = `cell-${letter}`;
+    cell.setAttribute('data-letter', letter);
+    cell.title = `${letter} → symbol #${shiftedIdx + 1}`;
+    cell.innerHTML = `<div class="sym-wrap">${SYMBOLS[shiftedIdx]}</div><span class="letter">${letter}</span>`;
+    container.appendChild(cell);
+  }
+}
+
+function buildShiftDots() {
+  const shift = getShift();
+  const el = document.getElementById('shiftDots');
+  el.innerHTML = '';
+  for (let i = 0; i < 25; i++) {
+    const d = document.createElement('div');
+    d.className = 'shift-dot' + (i < shift ? ' active' : '');
+    el.appendChild(d);
+  }
+}
+
+function changeShift(d) {
+  const inp = document.getElementById('shift');
+  inp.value = Math.max(1, Math.min(25, (parseInt(inp.value) || 3) + d));
+  buildAlphaMap(); buildShiftDots();
+}
+
+function onShiftChange() { buildAlphaMap(); buildShiftDots(); }
+function updateCount() {
+  document.getElementById('charCount').textContent = document.getElementById('inputText').value.length;
+}
+
+function encrypt(text, shift) {
+  const tokens = [];
+  for (const ch of [...text]) {
+    const upper = ch.toUpperCase();
+    const idx = upper.charCodeAt(0) - 65;
+    if (idx >= 0 && idx < 26) {
+      const shifted = (idx + shift) % 26;
+      tokens.push({ type: 'letter', symIdx: shifted, letter: upper });
+    } else if (ch === ' ') {
+      tokens.push({ type: 'space' });
+    } else {
+      tokens.push({ type: 'passthrough', char: ch });
+    }
+  }
+  return tokens;
+}
+
+function decrypt(text, shift) {
+  const tokens = [];
+  for (const ch of [...text]) {
+    const upper = ch.toUpperCase();
+    const idx = upper.charCodeAt(0) - 65;
+    if (idx >= 0 && idx < 26) {
+      const original = (idx - shift + 26) % 26;
+      tokens.push({ type: 'letter', symIdx: idx, letter: LETTERS[original] });
+    } else if (ch === ' ') {
+      tokens.push({ type: 'space' });
+    } else {
+      tokens.push({ type: 'passthrough', char: ch });
+    }
+  }
+  return tokens;
+}
+
+function renderTokens(tokens, mode) {
+  const row = document.getElementById('resultRow');
+  row.innerHTML = '';
+  let plain = '';
+
+  tokens.forEach((tok, i) => {
+    const div = document.createElement('div');
+    div.style.animationDelay = `${Math.min(i * 30, 700)}ms`;
+    if (tok.type === 'letter') {
+      div.className = 'result-token';
+      if (mode === 'encrypt') {
+        // wrap SVG in a span tagged with data-letter so pasted markup can be mapped
+        div.innerHTML = `<span data-letter="${tok.letter}">${SYMBOLS[tok.symIdx]}</span>`;
+        plain += tok.letter; // keep letters for swap-to-input
+      } else {
+        div.innerHTML = `<span class="tok-plain">${tok.letter}</span>`;
+        plain += tok.letter;
+      }
+    } else if (tok.type === 'space') {
+      div.className = 'result-token space-tok';
+      div.innerHTML = '·';
+      plain += ' ';
+    } else {
+      div.className = 'result-token';
+      if (mode === 'encrypt') {
+        div.innerHTML = `<span style="font-size:20px;color:var(--muted);font-family:var(--serif)">${tok.char}</span>`;
+      } else {
+        div.innerHTML = `<span class="tok-plain" style="font-size:20px">${tok.char}</span>`;
+      }
+      plain += tok.char;
+    }
+    row.appendChild(div);
+  });
+  lastOutput = plain;
+}
+
+function run(mode) {
+  const shift = getShift();
+  const text = document.getElementById('inputText').value;
+  if (!text.trim()) return;
+  const tokens = mode === 'encrypt' ? encrypt(text, shift) : decrypt(text, shift);
+  renderTokens(tokens, mode);
+  const badge = document.getElementById('modeBadge');
+  badge.style.display = 'inline-flex';
+  badge.className = `mode-badge ${mode}`;
+  badge.innerHTML = `<span class="dot"></span>${mode === 'encrypt' ? 'Sealed' : 'Revealed'}`;
+  highlightCells(tokens);
+}
+
+function highlightCells(tokens) {
+  document.querySelectorAll('.alpha-cell').forEach(c => c.classList.remove('highlight'));
+  const letters = new Set(tokens.filter(t => t.type === 'letter').map(t => t.letter));
+  letters.forEach(l => { const c = document.getElementById(`cell-${l}`); if (c) c.classList.add('highlight'); });
+  setTimeout(() => document.querySelectorAll('.alpha-cell').forEach(c => c.classList.remove('highlight')), 2800);
+}
+
+function copyResult() {
+  if (!lastOutput) return;
+  navigator.clipboard.writeText(lastOutput).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!'; btn.classList.add('success');
+    setTimeout(() => { btn.textContent = '⎘ Copy Letters'; btn.classList.remove('success'); }, 2000);
+  });
+}
+
+function swapToInput() {
+  if (!lastOutput) return;
+  document.getElementById('inputText').value = lastOutput;
+  updateCount();
+  document.getElementById('inputText').scrollIntoView({ behavior: 'smooth' });
+}
+
+function clearAll() {
+  document.getElementById('inputText').value = '';
+  document.getElementById('resultRow').innerHTML = '<span class="result-placeholder">Your inscription shall appear here...</span>';
+  document.getElementById('modeBadge').style.display = 'none';
+  lastOutput = ''; updateCount();
+}
+
+buildAlphaMap();
+buildShiftDots();
+</script>
+</body>
+</html>
